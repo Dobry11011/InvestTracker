@@ -15,7 +15,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $Cache = [IO.Path]::GetFullPath($Cache)
-$outputName = 'InvestTracker-0.2.0+mc26.3.jar'
+$outputName = 'InvestTracker-0.3.0-beta.1+mc26.3.jar'
 
 function Get-InvestTrackerJdk {
     $pathJavac = Get-Command javac.exe -CommandType Application -ErrorAction SilentlyContinue |
@@ -91,7 +91,7 @@ try {
             'D0C5A082E07410AAFF9DE7AB196AA6B4236002870F9BA3AD5C1260FCCE5110AD'
     )
     $compileLibs = 'authlib', 'brigadier', 'datafixerupper', 'fastutil', 'gson', 'guava',
-        'joml', 'jspecify', 'lwjgl', 'slf4j-api'
+        'jna', 'jna-platform', 'joml', 'jspecify', 'lwjgl', 'slf4j-api'
     foreach ($lib in $version.libraries) {
         $parts = $lib.name.Split(':')
         if ($parts.Length -ne 3 -or $parts[1] -notin $compileLibs) { continue }
@@ -102,6 +102,25 @@ try {
         'https://cdn.modrinth.com/data/P7dR8mSH/versions/uim1dISX/fabric-api-0.170.0%2B26.3.jar' `
         'B09D2387498D66F1ABAF68A88AD7D26E9F59D2A3EB75E6F7C4CD25B4972CE63B'
     $deps += @(Get-InvestTrackerFabricModules $apiBundle)
+    # Fabric loads only mod jars from jars[]. Add metadata to a private copy and
+    # keep the upstream JDBC code, native libraries and license files intact.
+    $sqlite = Get-InvestTrackerDependency 'libs/sqlite-jdbc.jar' `
+        'https://repo.maven.apache.org/maven2/org/xerial/sqlite-jdbc/3.55.0.0/sqlite-jdbc-3.55.0.0.jar' `
+        'E3C658125A6FAF6399BAA84BB4418C739F4EAB8266BE9648C0C1A0DF97EC2C0F'
+    $nested = Join-Path $work 'nested'
+    [void][IO.Directory]::CreateDirectory((Join-Path $nested 'META-INF/jars'))
+    $driver = Join-Path $nested 'META-INF/jars/sqlite-jdbc.jar'
+    [IO.File]::Copy($sqlite, $driver)
+    $archive = [IO.Compression.ZipFile]::Open($driver, [IO.Compression.ZipArchiveMode]::Update)
+    try {
+        $meta = $archive.CreateEntry('fabric.mod.json')
+        $meta.LastWriteTime = [DateTimeOffset]'2026-01-01T00:00:00Z'
+        $writer = [IO.StreamWriter]::new($meta.Open(), [Text.UTF8Encoding]::new($false))
+        try {
+            $writer.Write('{"schemaVersion":1,"id":"org_xerial_sqlite-jdbc","version":"3.55.0.0","name":"SQLite JDBC","environment":"client","license":["Apache-2.0","BSD-2-Clause"]}')
+        } finally { $writer.Dispose() }
+    } finally { $archive.Dispose() }
+    $deps += $driver
     $cp = $deps -join [IO.Path]::PathSeparator
     $resources = Join-Path $PSScriptRoot 'src/main/resources'
     $classes = Join-Path $work 'main'
@@ -132,9 +151,9 @@ try {
     if (!(Test-Path -LiteralPath "$resources/fabric.mod.json" -PathType Leaf)) {
         throw 'Missing fabric.mod.json.'
     }
-    # Fixed timestamps and no generated manifest. Test classes and dependencies stay out of the mod.
+    # Fixed timestamps and no generated manifest. Only the JDBC dependency is bundled.
     $jar = Join-Path $work $outputName
-    & "$bin/jar.exe" --create --no-manifest --date=2026-01-01T00:00:00Z --file $jar -C $classes . -C $resources . -C $PSScriptRoot LICENSE
+    & "$bin/jar.exe" --create --no-manifest --date=2026-01-01T00:00:00Z --file $jar -C $classes . -C $resources . -C $PSScriptRoot LICENSE -C $nested .
     if ($LASTEXITCODE) { throw 'Packaging failed.' }
     $dist = Join-Path $PSScriptRoot 'dist'
     [void][IO.Directory]::CreateDirectory($dist)

@@ -9,7 +9,7 @@ import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** No credentials or player data. Poll the selected market only while the panel is open. */
+/** No credentials or player data. Shared public snapshots for the panel and order monitor. */
 final class Market {
     record Options(int quantity,long budget,double tax,double ahFee){}
     record Page(long updated, int size, int pages, List<Bazaar.Flip> flips,
@@ -26,6 +26,7 @@ final class Market {
     final Feed bz=new Feed(), ah=new Feed();
     volatile boolean quad, mayorKnown;
     volatile Map<String,ItemIcons.Entry> itemIndex=Map.of();
+    volatile Map<String,String> itemNames=Map.of();
     private long itemRetry;
     private long mayorNext;
     private final ExecutorService worker=Executors.newSingleThreadExecutor(
@@ -37,7 +38,7 @@ final class Market {
         if(http==null) http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(9))
                 .version(HttpClient.Version.HTTP_1_1).build();
         var request=HttpRequest.newBuilder(URI.create("https://api.hypixel.net/v2/"+path))
-            .timeout(Duration.ofSeconds(18)).header("User-Agent","InvestTracker/0.2.0 (Fabric)").GET().build();
+            .timeout(Duration.ofSeconds(18)).header("User-Agent","InvestTracker/0.3.0-beta.1 (Fabric)").GET().build();
         var res=http.send(request,HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         if(res.statusCode()!=200)throw new IOException("HTTP "+res.statusCode());
         JsonObject o=JsonParser.parseString(res.body()).getAsJsonObject();
@@ -108,7 +109,17 @@ final class Market {
         if(itemIndex.isEmpty() && now>=itemRetry){
             itemRetry=now+600_000;
             worker.execute(()->{
-                try { itemIndex=ItemIcons.index(get("resources/skyblock/items")); }
+                try {
+                    JsonObject catalogue=get("resources/skyblock/items");
+                    itemIndex=ItemIcons.index(catalogue);
+                    var names=new HashMap<String,String>();
+                    for(var row:catalogue.getAsJsonArray("items")){
+                        var item=row.getAsJsonObject();
+                        if(item.has("name")&&item.has("id"))
+                            names.put(item.get("id").getAsString(),item.get("name").getAsString().replaceAll("§.",""));
+                    }
+                    itemNames=Map.copyOf(names);
+                }
                 catch(Exception ignored){ /* Local sprites still work offline. */ }
             });
         }

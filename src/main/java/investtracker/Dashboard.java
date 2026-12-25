@@ -9,9 +9,13 @@ import static investtracker.Paint.*;
 final class Dashboard {
     static final int W=1480,H=790;
     static final int ROWS=6;
-    static final int AFK=7;
-    static final String[] SIDE={"Обзор","Поиск флипов","Мои позиции","Избранное","Статистика","История","Настройки","AFK Bazaar"};
-    private static final int[] BZ_NAV={0,1,AFK,2,3,4,5,6}, AH_NAV={0,1,2,3,4,5,6};
+    static final int AFK=7, ORDERS=8, ANALYTICS=9, ALERTS=10, DATA=11, SMART=12;
+    static final String[] SIDE={"Обзор","Поиск флипов","Мои позиции","Избранное","Статистика","История","Настройки","AFK Bazaar","Мои ордера","Аналитика"};
+    private static final int[] BZ_NAV={0,1,AFK,ORDERS,2,3,ANALYTICS,4,5,6}, AH_NAV={0,1,2,3,4,5,6};
+    final OrderTracker orders;
+    final OrderPanel orderPanel;
+    final DataPanel dataPanel;
+    final AlertPanel alertPanel;
     final AfkPanel afk;
     final Settings s;
     final Session session;
@@ -36,12 +40,20 @@ final class Dashboard {
     private Session.Snapshot stats;
 
     Dashboard(Settings s,Session session,Market market,Runnable close){
+        this(s,session,market,close,new OrderTracker(s,session,market));
+    }
+    Dashboard(Settings s,Session session,Market market,Runnable close,OrderTracker orders){
         this.s=s;this.session=session;this.market=market;this.close=close;
+        this.orders=orders;
+        orderPanel=new OrderPanel(this);
+        dataPanel=new DataPanel(this);
+        alertPanel=new AlertPanel(this);
         afk=new AfkPanel(this);
     }
     void go(int i){
-        tab=auction&&i==AFK?1:i;offset=0;reset=false;filters=false;detail=null;field="";query="";notice="";
-        afk.dismiss();
+        tab=auction&&(i==AFK||i==ORDERS||i==ANALYTICS)?1:i;
+        offset=0;reset=false;filters=false;detail=null;field="";query="";notice="";
+        afk.dismiss();orderPanel.dismiss();dataPanel.dismiss();
     }
     void switchMarket(boolean ah){auction=ah;sort=0;liquidity=0;go(1);}
     boolean editing(){return !field.isEmpty();}
@@ -71,6 +83,9 @@ final class Dashboard {
         if(editing()){field="";return;}
         if(reset){reset=false;return;}
         if(tab==AFK && afk.escape())return;
+        if((tab==ORDERS||tab==ANALYTICS)&&orderPanel.escape())return;
+        if(tab==DATA&&dataPanel.escape())return;
+        if(tab==DATA||tab==SMART){go(6);return;}
         if(detail!=null){detail=null;return;}
         if(filters){filters=false;return;}
         close.run();
@@ -80,7 +95,7 @@ final class Dashboard {
         s.save();offset=0;session.setBazaarTax(s.tax(market.quad));
     }
     void click(int x,int y){
-        clickX=x;afk.release();
+        clickX=x;afk.release();alertPanel.release();
         if(field.startsWith("afk.")&&!buffer.isBlank()){
             confirm();
             if(editing())return;
@@ -126,6 +141,9 @@ final class Dashboard {
                 case 5 -> history();
                 case 6 -> settingsPanel(false);
                 case AFK -> afk.draw(p,now);
+                case ORDERS,ANALYTICS -> orderPanel.draw(p,now,tab==ANALYTICS);
+                case DATA -> dataPanel.draw(p,now);
+                case ALERTS,SMART -> alertPanel.draw(p,now,tab==SMART);
                 default -> summary();
             }
             footer();
@@ -142,6 +160,9 @@ final class Dashboard {
             if(selected)p.box(x+8,77,184,4,2,ACC);
             hit(x,6,200,74,()->switchMarket(ah));
         }
+        p.symbol(13,1273,41,tab==ALERTS||over(1243,10,60,60)?ACC:GRAY);
+        if(orders.alerts.notices.stream().anyMatch(n->!n.read))p.dot(1284,29,5,ACC);
+        hit(1243,10,60,60,()->go(ALERTS));
         p.symbol(6,1350,41,over(1320,10,60,60)?ACC:GRAY);
         hit(1320,10,60,60,()->go(6));
         p.mid("×",1429,38,36,over(1400,10,60,60)?RED:GRAY);hit(1400,10,60,60,close);
@@ -150,13 +171,13 @@ final class Dashboard {
         int[] nav=auction?AH_NAV:BZ_NAV;
         for(int row=0;row<nav.length;row++){
             int i=nav[row];
-            int at=auction?108+row*61:91+row*57;
-            boolean active=tab==i;
-            if(i==6)at+=auction?24:12;
-            if(active||over(14,at,230,53))p.box(14,at,230,53,10,active?TINT:BLOCK);
+            int at=auction?108+row*61:100+row*46,h=auction?53:44;
+            boolean active=tab==i||i==6&&(tab==SMART||tab==DATA);
+            if(i==6)at+=auction?24:6;
+            if(active||over(14,at,230,h))p.box(14,at,230,h,10,active?TINT:BLOCK);
             int color=active?ACC:FG;
-            p.symbol(i,46,at+26,color); p.bold(SIDE[i],74,at+26,20,color);
-            int index=i;hit(14,at,230,53,()->go(index));
+            p.symbol(i==ORDERS?14:i==ANALYTICS?15:i,46,at+h/2,color);p.bold(SIDE[i],74,at+h/2,20,color);
+            int index=i;hit(14,at,230,h,()->go(index));
         }
         p.line(26,575,230,575,LINE,1);
         p.symbol(5,42,606,GRAY);p.text("Сессия",67,606,20,GRAY);
@@ -170,6 +191,9 @@ final class Dashboard {
             values[0]=s.afk.config.wallet?(s.afk.purse<0?"—":money(s.afk.purse)):money(s.afk.config.limit);
             titles[2]="Слоты в планах";
             values[2]=s.afk.used()+" / "+(14+7*s.level);
+        }else if(tab==ORDERS||tab==ANALYTICS){
+            titles[0]="Кошелёк";values[0]=s.afk.purse<0?"—":money(s.afk.purse);
+            titles[2]="Занято слотов";values[2]=orders.slots()+" / "+(14+7*s.level);
         }
         for(int i=0;i<4;i++){
             int x=302+i*289;
@@ -190,15 +214,17 @@ final class Dashboard {
         if(s.derpy==0 && !market.mayorKnown && !auction) msg="* Мэр не подтверждён. Проверь налог в настройках";
         if(field.equals("budget")||field.equals("quantity")||field.startsWith("afk."))msg="Новое значение • Enter — принять, Esc — отменить";
         if(tab==AFK&&s.afk.readError)msg="Файл портфелей повреждён. Сохранение отключено";
+        if(orders.profile.endsWith(":unknown"))msg="Профиль не определён • Настройки → Управление данными";
         if(now<notifyUntil&&!notice.isEmpty())msg=notice;
+        if(!orders.error.isEmpty())msg=orders.error;
         if(s.ioError)msg="Не удалось сохранить настройки";
         p.mid(msg,760,760,17,GRAY);
         if(page!=null)p.end("Снимок · "+Math.max(0,(now-page.updated())/1000)+" с назад",1442,760,17,old?AMBER:GRAY);
     }
     private void resetPanel(){
         p.bold("Сбросить сессию обоих рынков?",304,289,32,FG);
-        p.text("Таймер, история и учтённая себестоимость покупок будут очищены.",304,350,22,GRAY);
-        p.text("Избранное и настройки останутся. Таймер снова запустится с первой сделки.",304,390,22,GRAY);
+        p.text("Сбросятся таймер, показатели сессии и себестоимость оставшихся покупок.",304,350,22,GRAY);
+        p.text("Ордера, портфели и архив сделок в SQLite сохранятся.",304,390,22,GRAY);
         button("Отмена",304,452,185,48,false,()->reset=false);
         button("Сбросить сессию",508,452,215,48,true,()->{session.reset();go(1);});
     }
@@ -369,7 +395,11 @@ final class Dashboard {
         button(s.hud?"Включён":"Выключен",640,561,211,42,s.hud,()->{s.hud=!s.hud;changed();});
         p.text("Масштаб",899,582,20,GRAY);
         step(1015,561,s.hudScale+"%",()->{s.hudScale=Math.max(65,s.hudScale-5);changed();},()->{s.hudScale=Math.min(125,s.hudScale+5);changed();});
-        p.text("Поиск обновляется при открытом окне. Личные сделки учитываются только в текущем сеансе игры.",300,667,18,GRAY);
+        if(!compact){
+            button("Умные уведомления",300,643,278,46,false,()->go(SMART));
+            button("Управление данными",596,643,278,46,false,()->go(DATA));
+            p.text("Профиль, резервные копии и экспорт",905,666,18,GRAY);
+        }
     }
     private void step(int x,int y,String val,Runnable minus,Runnable plus){
         button("−",x,y,52,42,false,minus);p.mid(val,x+116,y+21,20,FG);button("+",x+180,y,52,42,false,plus);

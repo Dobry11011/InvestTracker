@@ -8,6 +8,11 @@ build/
 out/
 run/
 config/
+*.db
+*.db-*
+*.sqlite*
+backups/
+exports/
 .env*
 *.key
 *.pem

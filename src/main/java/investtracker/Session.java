@@ -71,6 +71,48 @@ public final class Session {
     private Ledger current = bazaar;
     private double tax = 0.0125;
     private long started = -1;
+    record Trade(boolean auction,boolean purchase,String item,int quantity,double amount,long time){}
+    java.util.function.Consumer<Trade> onTrade;
+    Runnable onReset;
+    synchronized void clearHistory(){
+        var inventory=stock();
+        var reset=onReset;onReset=null;
+        try{reset();restoreStock(inventory);}finally{onReset=reset;}
+    }
+    synchronized void prepareFlip(String item,int quantity,double price){
+        // The tracker has uniquely matched a previously saved purchase after reconnect.
+        orders.putIfAbsent(item,new Pending(quantity,quantity*price,0));
+    }
+    synchronized void restoreStock(List<Trade> lots){
+        var listener=onTrade;onTrade=null;
+        try{
+            for(var lot:lots)record(lot.auction,true,lot.item,lot.quantity,lot.amount,lot.time);
+            events.clear();started=-1;
+            for(var ledger:List.of(bazaar,auctions)){
+                ledger.item="";ledger.stage="";ledger.done=ledger.total=0;
+            }
+        }finally{onTrade=listener;}
+    }
+    synchronized List<Trade> stock(){
+        var result=new java.util.ArrayList<Trade>();
+        for(boolean ah:new boolean[]{false,true}){
+            (ah?auctions:bazaar).stock.forEach((name,p)->{
+                for(var lot:p.lots)result.add(new Trade(ah,true,name,lot.quantity,lot.cost,0));
+            });
+        }
+        return result;
+    }
+    double unitCost(String item,int volume){
+        Position p=bazaar.stock.get(item);
+        if(p==null || volume<=0 || p.bought-p.sold<volume)return -1;
+        int left=volume;double cost=0;
+        for(var lot:p.lots){
+            int used=Math.min(left,lot.quantity);
+            cost+=lot.cost*used/lot.quantity;left-=used;
+            if(left==0)break;
+        }
+        return cost/volume;
+    }
 
     /** Fraction applied to gross instant sales only. Claimed proceeds are already net. */
     public synchronized void setBazaarTax(double fraction) {
@@ -78,6 +120,7 @@ public final class Session {
     }
 
     public synchronized void reset() {
+        if(onReset!=null)onReset.run();
         started = -1;
         orders.clear();
         recentlySeen.clear();
@@ -246,6 +289,7 @@ public final class Session {
             auction ? "AH" : "BZ", ledger.stage, quantity, item, amount, detail);
         events.addFirst(new Entry(auction, line));
         if (events.size() > 200) events.removeLast();
+        if(onTrade!=null)onTrade.accept(new Trade(auction,purchase,item,quantity,amount,nowMillis));
         return true;
     }
 

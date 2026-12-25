@@ -1,0 +1,9 @@
+InvestTracker bundles Xerial SQLite JDBC 3.55.0.0 in META-INF/jars/sqlite-jdbc.jar.
+https://github.com/xerial/sqlite-jdbc
+
+InvestTracker adds fabric.mod.json to the upstream JAR for Fabric Loader.
+The driver and its native binaries retain their upstream licenses. See the
+following files inside the bundled JAR for the full texts and notices.
+
+  META-INF/maven/org.xerial/sqlite-jdbc/LICENSE         Apache License 2.0
+  META-INF/maven/org.xerial/sqlite-jdbc/LICENSE.zentus  BSD 2-Clause, David Crawshaw

@@ -182,7 +182,7 @@ public final class Bazaar {
         return value > 0 && value <= Long.MAX_VALUE / 100.0 && value == Math.rint(value) ? (long) value : 0;
     }
 
-    private static String displayName(String id) {
+    static String displayName(String id) {
         if(id.startsWith("SHARD_"))return displayName(id.substring(6))+" Shard";
         if(id.startsWith("ENCHANTMENT_")) {
             int split=id.lastIndexOf('_');

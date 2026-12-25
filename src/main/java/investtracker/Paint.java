@@ -140,6 +140,20 @@ final class Paint implements AutoCloseable {
                 shield.moveTo(x-9,y-7);shield.quadTo(x-10,y+6,x,y+11);
                 shield.quadTo(x+10,y+6,x+9,y-7);g.draw(shield);
             }
+            case 13 -> {
+                g.setStroke(new BasicStroke(2));g.setColor(new Color(c));
+                g.drawArc(x-8,y-10,16,16,0,180);
+                line(x-8,y-2,x-11,y+6,c,2);line(x+8,y-2,x+11,y+6,c,2);
+                line(x-11,y+6,x+11,y+6,c,2);line(x-2,y+10,x+2,y+10,c,2);
+            }
+            case 14 -> {
+                outline(x-9,y-10,18,21,3,c);
+                for(int j=-1;j<=1;j++)line(x-4,y+j*5,x+4,y+j*5,c,2);
+            }
+            case 15 -> {
+                line(x-10,y+7,x-3,y-1,c,2);line(x-3,y-1,x+2,y+3,c,2);
+                line(x+2,y+3,x+11,y-8,c,2);line(x+11,y-8,x+5,y-8,c,2);line(x+11,y-8,x+11,y-2,c,2);
+            }
             default -> {for(int i=0;i<3;i++){line(x-10,y-7+i*7,x+10,y-7+i*7,c,2);dot(x+(i==1?-4:4),y-7+i*7,3,c);}}
         }
     }

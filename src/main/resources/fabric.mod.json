@@ -1,13 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "investtracker",
-  "version": "0.2.0+mc26.3",
+  "version": "0.3.0-beta.1+mc26.3",
   "name": "InvestTracker",
   "authors": ["dobrygyga"],
   "license": "LicenseRef-InvestTracker-Personal-Use",
   "contact": { "sources": "https://github.com/dobrygyga/InvestTracker" },
   "description": "Client-side market analysis and personal trade journal. Unofficial, not affiliated with Hypixel.",
   "environment": "client",
+  "jars": [{ "file": "META-INF/jars/sqlite-jdbc.jar" }],
   "entrypoints": { "client": ["investtracker.InvestTracker"] },
   "depends": { "minecraft": "26.3", "fabricloader": ">=0.20.1", "fabric-api": ">=0.170.0", "java": ">=25" }
 }
