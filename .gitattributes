@@ -1,0 +1,4 @@
+# Files copied into the release JAR must have the same bytes on every checkout.
+/LICENSE text eol=lf
+/src/main/resources/**/*.json text eol=lf
+/src/main/resources/**/*.txt text eol=lf
