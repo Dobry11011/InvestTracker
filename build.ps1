@@ -134,7 +134,7 @@ try {
     }
     # Fixed timestamps and no generated manifest. Test classes and dependencies stay out of the mod.
     $jar = Join-Path $work $outputName
-    & "$bin/jar.exe" --create --no-manifest --date=2026-01-01T00:00:00Z --file $jar -C $classes . -C $resources .
+    & "$bin/jar.exe" --create --no-manifest --date=2026-01-01T00:00:00Z --file $jar -C $classes . -C $resources . -C $PSScriptRoot LICENSE
     if ($LASTEXITCODE) { throw 'Packaging failed.' }
     $dist = Join-Path $PSScriptRoot 'dist'
     [void][IO.Directory]::CreateDirectory($dist)

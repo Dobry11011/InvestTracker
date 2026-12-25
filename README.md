@@ -1,6 +1,12 @@
 # InvestTracker 0.2.0 • Fabric • Minecraft Java 26.3
 
-[История изменений](CHANGELOG.md)
+[История изменений](CHANGELOG.md) · [Лицензия](LICENSE)
+
+**© 2026 [Dobry11011](https://github.com/Dobry11011) — правообладатель InvestTracker.**
+Мод можно бесплатно скачивать, собирать и использовать для личной некоммерческой игры.
+Скачивание и форк не передают авторские права. Нельзя выдавать мод за свой или удалять указание авторства.
+Для распространения копий, публикации изменённых версий и включения в распространяемые модпаки нужно письменное разрешение с учётом [исключений лицензии](LICENSE).
+Чтобы поделиться модом, отправь [ссылку на официальный репозиторий](https://github.com/Dobry11011/InvestTracker).
 
 Русскоязычный клиентский мод для анализа Bazaar и выборки Auction House. Целевой профиль — [SkyBlock Enhanced 6.x](https://modrinth.com/modpack/skyblock-enhanced/versions). Зависимости проверены по манифесту 6.0.2. Версия SkyBlock на 25 декабря 2026 года — [0.28](https://hypixel.net/forums/skyblock-patch-notes.158/) с [исправлениями от 15 декабря](https://hypixel.net/threads/december-15-skyblock-patch-notes.6182349/).
 
