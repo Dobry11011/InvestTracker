@@ -111,15 +111,12 @@ try {
     [void][IO.Directory]::CreateDirectory((Join-Path $nested 'META-INF/jars'))
     $driver = Join-Path $nested 'META-INF/jars/sqlite-jdbc.jar'
     [IO.File]::Copy($sqlite, $driver)
-    $archive = [IO.Compression.ZipFile]::Open($driver, [IO.Compression.ZipArchiveMode]::Update)
-    try {
-        $meta = $archive.CreateEntry('fabric.mod.json')
-        $meta.LastWriteTime = [DateTimeOffset]'2026-01-01T00:00:00Z'
-        $writer = [IO.StreamWriter]::new($meta.Open(), [Text.UTF8Encoding]::new($false))
-        try {
-            $writer.Write('{"schemaVersion":1,"id":"org_xerial_sqlite-jdbc","version":"3.55.0.0","name":"SQLite JDBC","environment":"client","license":["Apache-2.0","BSD-2-Clause"]}')
-        } finally { $writer.Dispose() }
-    } finally { $archive.Dispose() }
+    # Use the same JDK as the compiler. ZipArchive.Update on the Windows runner
+    # produced invalid local entry offsets for the upstream multi-release jar.
+    $meta = '{"schemaVersion":1,"id":"org_xerial_sqlite-jdbc","version":"3.55.0.0","name":"SQLite JDBC","environment":"client","license":["Apache-2.0","BSD-2-Clause"]}'
+    [IO.File]::WriteAllText((Join-Path $work 'fabric.mod.json'), $meta, [Text.UTF8Encoding]::new($false))
+    & "$bin/jar.exe" --update --file $driver --date=2026-01-01T00:00:00Z -C $work fabric.mod.json
+    if ($LASTEXITCODE) { throw 'SQLite packaging failed.' }
     $deps += $driver
     $cp = $deps -join [IO.Path]::PathSeparator
     $resources = Join-Path $PSScriptRoot 'src/main/resources'
