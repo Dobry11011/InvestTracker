@@ -1,6 +1,6 @@
 # InvestTracker 0.2.0 • Fabric • Minecraft Java 26.3
 
-[История изменений](CHANGELOG.md) · [Лицензия](LICENSE)
+[Скачать стабильную версию](https://github.com/dobrygyga/InvestTracker/releases/latest) · [План разработки](ROADMAP.md) · [История изменений](CHANGELOG.md) · [Лицензия](LICENSE)
 
 **© 2026 [dobrygyga](https://github.com/dobrygyga) — правообладатель InvestTracker.**
 Мод можно бесплатно скачивать, собирать и использовать для личной некоммерческой игры.
