@@ -1,0 +1,17 @@
+*.class
+*.log
+*.tmp
+.gradle/
+.idea/
+.vscode/
+build/
+out/
+run/
+config/
+.env*
+*.key
+*.pem
+Thumbs.db
+dist/*
+!dist/InvestTracker-0.1.0+mc26.3.jar
+!dist/InvestTracker-0.2.0+mc26.3.jar
